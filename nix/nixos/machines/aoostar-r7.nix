@@ -46,6 +46,9 @@
   networking.networkmanager.enable = true;
   networking.hostName = "castillobox"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
+
+  # disable wifi sleeping, it consumes a bit more power but
+  # seems to avoid issues.
   networking.networkmanager.wifi.powersave = false;
   boot.extraModprobeConfig = ''
     options iwlmvm power_scheme=1
