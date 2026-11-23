@@ -1,14 +1,21 @@
-{ config, system, pkgs, pkgs-unstable, ... }:
+{
+  config,
+  system,
+  pkgs,
+  pkgs-unstable,
+  ...
+}:
 
 {
-  imports = [ # Include the results of the hardware scan.
-      ../hardware-configuration.nix
-      ../modules/fonts.nix
-      ../modules/nas/nas.nix
-    ];
+  imports = [
+    # Include the results of the hardware scan.
+    ../hardware-configuration.nix
+    ../modules/fonts.nix
+    ../modules/nas/nas.nix
+  ];
 
   # Bootloader.
-  boot.loader = { 
+  boot.loader = {
     systemd-boot.enable = true;
     efi.canTouchEfiVariables = true;
   };
@@ -17,14 +24,18 @@
   boot.kernelPackages = pkgs.linuxKernel.packages.linux_7_3;
   # Load AMD drivers early
   boot.initrd.kernelModules = [ "amdgpu" ];
-  boot.kernelModules = [ "hidp" "joydev" "uhid" ];
-  boot.kernelParams = [ "snd-intel-dspcfg.dsp_driver=1" ];
-  # disable BT-WiFi coexistence arbitration
-  # avoids wifi crash after disabling bluetooth controller
-  boot.extraModprobeConfig = ''
-     options iwlmvm power_scheme=1
-     options iwlwifi bt_coex_active=0
-  '';
+  boot.kernelModules = [
+    "hidp"
+    "joydev"
+    "uhid"
+  ];
+
+  # add supported filesystems
+  boot.supportedFilesystems = {
+    exfat = true;
+    ntfs = true;
+    xfs = true;
+  };
 
   # NAS should never sleep
   systemd.targets.sleep.enable = false;
@@ -35,6 +46,11 @@
   networking.networkmanager.enable = true;
   networking.hostName = "castillobox"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
+  networking.networkmanager.wifi.powersave = false;
+  boot.extraModprobeConfig = ''
+    options iwlmvm power_scheme=1
+    options iwlwifi power_save=0 uapsd_disable=1
+  '';
 
   # Firmware
   hardware.enableAllFirmware = true;
@@ -62,34 +78,33 @@
     LC_TIME = "de_DE.UTF-8";
   };
 
-  
   specialisation = {
     # extra stuff in desktop mode
-    desktop.configuration =
-      { system.nixos.tags = [ "desktop" ];
-        # Desktop
-        imports = [../modules/hyprland.nix];
+    desktop.configuration = {
+      system.nixos.tags = [ "desktop" ];
+      # Desktop
+      imports = [ ../modules/hyprland.nix ];
 
-        services = {
-          xserver = {
-            # Enable the X11 windowing system.
+      services = {
+        xserver = {
+          # Enable the X11 windowing system.
+          enable = true;
+          # Configure keymap in X11
+          xkb.layout = "us";
+          xkb.variant = "euro";
+          videoDrivers = [ "amdgpu" ];
+        };
+        # Enable the GNOME Desktop Environment.
+        desktopManager.gnome.enable = true;
+        displayManager = {
+          # GNOME login manager
+          gdm = {
             enable = true;
-            # Configure keymap in X11
-            xkb.layout = "us";
-            xkb.variant = "euro";
-            videoDrivers = ["amdgpu"];
-          };
-          # Enable the GNOME Desktop Environment.
-          desktopManager.gnome.enable = true;
-          displayManager = {
-            # GNOME login manager
-            gdm = {
-              enable = true;
-              autoSuspend = false;
-            };
+            autoSuspend = false;
           };
         };
       };
+    };
   };
 
   # Enable OpenGL
@@ -141,15 +156,22 @@
   hardware.steam-hardware.enable = true;
   hardware.xpadneo.enable = true;
 
-
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users.borja = {
     isNormalUser = true;
     description = "Borja Clemente";
     # need media groups to be able to run GUI from tty
-    extraGroups = [ "networkmanager" "wheel" "input" "seat" "video" "render" "audio" ];
+    extraGroups = [
+      "networkmanager"
+      "wheel"
+      "input"
+      "seat"
+      "video"
+      "render"
+      "audio"
+    ];
     shell = pkgs.zsh;
-    packages = with pkgs; [];
+    packages = with pkgs; [ ];
     linger = true; # needed to be able to run user services and timers when logged out
   };
 
@@ -162,17 +184,24 @@
   nixpkgs.config.allowUnfree = true;
 
   #Allow to use the new nix command
-  nix.settings.experimental-features = [ "nix-command" "flakes" ]; 
+  nix.settings.experimental-features = [
+    "nix-command"
+    "flakes"
+  ];
 
   programs.zsh.enable = true;
 
-  environment.systemPackages = let 
-    core = import ../packages/core.nix { inherit pkgs pkgs-unstable; };
-    wayland = import ../packages/wayland.nix { inherit pkgs; };
-    dev = import ../packages/dev.nix { inherit pkgs; };
-    games = import ../packages/games.nix { inherit pkgs; };
-    emulation = import ../packages/emulation.nix { inherit pkgs; };
- in with pkgs; core ++ wayland ++ dev ++ games ++ emulation;
+  environment.systemPackages =
+    let
+      core = import ../packages/core.nix { inherit pkgs pkgs-unstable; };
+      wayland = import ../packages/wayland.nix { inherit pkgs; };
+      dev = import ../packages/dev.nix { inherit pkgs; };
+      games = import ../packages/games.nix { inherit pkgs; };
+      emulation = import ../packages/emulation.nix { inherit pkgs; };
+      utils = import ../packages/utils.nix { inherit pkgs; };
+    in
+    with pkgs;
+    core ++ wayland ++ dev ++ games ++ emulation ++ utils;
 
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.

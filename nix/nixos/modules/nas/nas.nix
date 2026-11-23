@@ -9,6 +9,7 @@
 
   #---- Packages ----#
   environment.systemPackages = with pkgs; [
+    immich-cli # we need the CLI to manage the photo library from the terminal
     jellyfin-ffmpeg
     jellyfin-web
     mdadm
@@ -18,6 +19,26 @@
   ];
 
   #---- DATA backup and access ----#
+
+  # RAID1 configured manually with mdadm
+  # See README for setup
+  boot.swraid = {
+    enable = true;
+    # we need to generate mmdadm.conf, /etc is readonly
+    mdadmConf = ''
+      ARRAY /dev/md/0 level=raid1 num-devices=2 metadata=1.2 UUID=f7433c78:98325775:70cafd75:bb4d7755 devices=/dev/sda,/dev/sdb
+    '';
+  };
+
+  boot.initrd.availableKernelModules = [
+    "md_mod"
+    "raid1"
+  ];
+
+  fileSystems."/nas" = {
+    device = "/dev/md0";
+    fsType = "xfs";
+  };
 
   # SAMBA file sharing
   # Need to add user passwords to Samba.
@@ -78,27 +99,16 @@
     openFirewall = true; # open port in firewall
   };
 
-  # FIXME: the auto upload from phone feature is not reliable.
-  # NextCloud for phone backups, messaging, calendar, webDAV, etc...
-  # environment.etc."default-nextcloud-pwd".text = "Changem3rightaway!";
-  # services.nextcloud = {
-  # enable = true;
-  # package = pkgs.nextcloud32;
-  # home = "/nas/nextcloud"; # nextcloud user needs read access to /nas and write to /nas/nextcloud
-  # https = false;
-  # hostName = "nextcloud.castillo.box";
-  # maxUploadSize = "4G";
-  # database.createLocally = true;
-  # config = {
-  # adminpassFile = "/etc/default-nextcloud-pwd";
-  # dbtype = "mysql";
-  # };
-  # settings = {
-  # trusted_domains = [
-  # "192.168.1.*" # Only reachable from the local network
-  # ];
-  # };
-  # };
+  #---- Management ----#
+  services.cockpit = {
+    enable = true;
+    port = 5000;
+    settings = {
+      WebService = {
+        AllowUnencrypted = true;
+      };
+    };
+  };
 
   #---- Drive Sync ----#
   imports =
@@ -165,7 +175,8 @@
   networking.firewall.allowedTCPPorts = [
     80
     443
-    5005
+    5005 # webdav
+    5000 # cockpit
   ];
   networking.firewall.allowedUDPPorts = [ ];
 
