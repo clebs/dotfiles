@@ -256,7 +256,7 @@
 
   in with pkgs;
   core ++ desktop ++ dev ++ k8s ++ utils ++ games ++ wayland ++ social ++ media
-  ++ office ++ secrets;
+  ++ office ++ secrets ++ [ pkgs-unstable.heroic ];
 
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.
